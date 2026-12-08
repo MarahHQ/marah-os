@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.14.0](https://github.com/MarahHQ/marah-os/compare/v0.13.0...v0.14.0) (2026-12-08)
+
+
+### Features
+
+* bundle Marah Launcher v0.25.0 ([32a3458](https://github.com/MarahHQ/marah-os/commit/32a3458805a8a13203b2f0ace397c47bc4508fcd))
+
 ## [0.13.0](https://github.com/MarahHQ/marah-os/compare/v0.12.0...v0.13.0) (2026-12-06)
 
 
