@@ -13,12 +13,19 @@
 #     /usr/libexec/bootc-base-imagectl rechunk IMAGE-BUILT IMAGE
 ARG BASE_IMAGE=quay.io/fedora/fedora-bootc:45
 FROM ${BASE_IMAGE} AS builder
+# One fixed time for every build, in place of the clock: rpm's install times, dnf's history,
+# /etc/shadow and bootupd's metadata then come out the same when the packages are the same.
+# Without it, those files differ on each build, and every PC downloads their layers again
+# (about 300 MB) even when nothing changed. Any fixed value works; it never needs to change.
+ARG SOURCE_DATE_EPOCH=1767225600
 # Fedora's smallest bootable set (bootc, systemd, the kernel, dnf), from Fedora's own packages:
 # its standard base is a headless server (cloud SDKs, QEMU for other processors, LVM, toolbox),
 # about a fifth of the download, that a console never uses.
 RUN /usr/libexec/bootc-base-imagectl build-rootfs --manifest=minimal / /target-rootfs
 
 FROM scratch
+# The same fixed time as the builder's (see there).
+ARG SOURCE_DATE_EPOCH=1767225600
 COPY --from=builder /target-rootfs/ /
 
 RUN set -eux; \
@@ -84,7 +91,8 @@ RUN set -euxo pipefail; \
     chmod 0755 /usr/libexec/marah-os/update; \
     # The system calls itself Marah OS (boot menu, Settings); the rest of os-release stays
     # Fedora's, which tools like dnf and bootc read.
-    sed -i -e 's/^NAME=.*/NAME="Marah OS"/' -e "s/^PRETTY_NAME=.*/PRETTY_NAME=\"Marah OS $OS_VERSION ($BUILD_DATE)\"/" \
+    # The build date goes in after the initramfs (below): dracut copies os-release into it.
+    sed -i -e 's/^NAME=.*/NAME="Marah OS"/' -e "s/^PRETTY_NAME=.*/PRETTY_NAME=\"Marah OS $OS_VERSION\"/" \
         -e 's/^DEFAULT_HOSTNAME=.*/DEFAULT_HOSTNAME="marah-os"/' -e "s|^HOME_URL=.*|HOME_URL=\"https://github.com/$REPO\"|" \
         -e "s|^SUPPORT_URL=.*|SUPPORT_URL=\"https://github.com/$REPO/issues\"|" \
         -e "s|^BUG_REPORT_URL=.*|BUG_REPORT_URL=\"https://github.com/$REPO/issues\"|" -e '/^LOGO=/d' /usr/lib/os-release; \
@@ -97,6 +105,13 @@ RUN set -euxo pipefail; \
     mkdir -p /var/roothome; \
     dracut --force --kver "$kver" "/usr/lib/modules/$kver/initramfs.img"; \
     rm -rf /var/roothome; \
+    # The date only after dracut: in the initramfs it would change that 250 MB layer every day.
+    sed -i "s/^PRETTY_NAME=.*/PRETTY_NAME=\"Marah OS $OS_VERSION ($BUILD_DATE)\"/" /usr/lib/os-release; \
+    # The font caches, made again for fonts with the time an installed PC sees (ostree stores
+    # none: 0). They then match the fonts on the PC, and come out the same on each build.
+    # fontconfig writes no cache while SOURCE_DATE_EPOCH is set, so it's unset here.
+    find /usr/share/fonts -exec touch -h -d @0 {} +; \
+    env -u SOURCE_DATE_EPOCH fc-cache -s -f; \
     # The Marah OS marker: Marah Launcher reads it to know it's the whole system. It holds the bundled
     # Marah Launcher's version. /usr/lib/marah-os/image is where the PC updates from.
     mkdir -p /usr/lib/marah-os; \
@@ -110,7 +125,18 @@ RUN set -euxo pipefail; \
     systemctl add-wants multi-user.target greetd.service; \
     # Fedora's update timer restarts the PC by itself; ours only downloads (Settings shows "Restart").
     systemctl mask bootc-fetch-apply-updates.timer; \
-    rm -rf /var/cache/* /var/log/* /tmp/*; \
+    # Java's trust store holds the time it was made, and p11-kit has no fixed-time option:
+    # nothing here runs Java. dnf's countme holds the week of the build.
+    rm -f /etc/pki/ca-trust/extracted/java/cacerts; \
+    # dnf's history in one file: SQLite's side files (-wal, -shm) differ on each build.
+    python3 -c 'import sqlite3, sys; db = sqlite3.connect(sys.argv[1]); db.execute("PRAGMA wal_checkpoint(TRUNCATE)"); db.execute("PRAGMA journal_mode=DELETE"); db.close()' \
+        /usr/lib/sysimage/libdnf5/transaction_history.sqlite; \
+    # Two files that change often, each in a layer of its own (rechunk reads user.component), so
+    # PCs don't download a large layer again for them: the library cache, which ldconfig makes
+    # again with each new library (it would share the 250 MB layer of the initramfs), and
+    # os-release, which has the build date (it would share an 18 MB layer of 225 packages).
+    python3 -c 'import os; os.setxattr("/etc/ld.so.cache", "user.component", b"ld.so.cache"); os.setxattr("/usr/lib/os-release", "user.component", b"os-release")'; \
+    rm -rf /var/cache/* /var/log/* /tmp/* /var/lib/dnf; \
     bootc container lint
 
 LABEL org.opencontainers.image.version="${OS_VERSION}" \
