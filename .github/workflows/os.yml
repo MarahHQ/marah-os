@@ -69,12 +69,17 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Free disk space (the base image is large)
+      - name: Disk space (the base image is large)
+        # The runners have about 90 GB free, more than a build uses (it prints what's left at
+        # its end). Deleting the runner's tools took 2 to 3 minutes: only when there's less.
         run: |
-          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache /usr/local/share/boost \
-            /usr/local/lib/node_modules /usr/share/swift /usr/local/.ghcup /opt/microsoft || true
-          docker system prune -af >/dev/null 2>&1 || true
           df -h /
+          if [ "$(df --output=avail -BG / | tail -1 | tr -dc 0-9)" -lt 50 ]; then
+            sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache /usr/local/share/boost \
+              /usr/local/lib/node_modules /usr/share/swift /usr/local/.ghcup /opt/microsoft || true
+            docker system prune -af >/dev/null 2>&1 || true
+            df -h /
+          fi
 
       - name: The launcher's paths are the ones this tree makes
         run: ./check-brand.sh
@@ -102,6 +107,7 @@ jobs:
           echo "IMAGE=ghcr.io/$owner/marah-os" >> "$GITHUB_ENV"
           IMAGE="ghcr.io/$owner/marah-os" REPO="$GITHUB_REPOSITORY" \
             ./build-image.sh "ghcr.io/$owner/marah-os:minimal$SUFFIX"
+          df -h /
 
       - name: Check the image
         run: |
@@ -241,12 +247,17 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Free disk space
+      - name: Disk space (the base image is large)
+        # The runners have about 90 GB free, more than a build uses (it prints what's left at
+        # its end). Deleting the runner's tools took 2 to 3 minutes: only when there's less.
         run: |
-          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache /usr/local/share/boost \
-            /usr/local/lib/node_modules /usr/share/swift /usr/local/.ghcup /opt/microsoft || true
-          docker system prune -af >/dev/null 2>&1 || true
           df -h /
+          if [ "$(df --output=avail -BG / | tail -1 | tr -dc 0-9)" -lt 50 ]; then
+            sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache /usr/local/share/boost \
+              /usr/local/lib/node_modules /usr/share/swift /usr/local/.ghcup /opt/microsoft || true
+            docker system prune -af >/dev/null 2>&1 || true
+            df -h /
+          fi
 
       - name: Build the stick
         env:
@@ -260,6 +271,7 @@ jobs:
           iso="marah-os-x86_64-$(cat version.txt)$SUFFIX.iso"
           echo "ISO=$iso" >> "$GITHUB_ENV"
           ./make-iso.sh "$core" "out/$iso"
+          df -h /
 
       - name: Checksums, and parts when it's over 2 GiB
         working-directory: out
