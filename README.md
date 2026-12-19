@@ -140,7 +140,7 @@ There are two images and one USB stick:
 | | What | Published as |
 |---|---|---|
 | Minimal edition ([Containerfile](Containerfile), [files/](files/)) | Fedora's smallest bootable system, gamescope and Marah Launcher: no desktop | `ghcr.io/<owner>/marah-os:minimal` |
-| NVIDIA edition ([nvidia/](nvidia/)) | The minimal edition plus NVIDIA's driver, as layers on top | `:minimal-nvidia` (only for NVIDIA PCs) |
+| NVIDIA edition ([nvidia/](nvidia/)) | The minimal edition plus NVIDIA's driver | `:minimal-nvidia` (only for NVIDIA PCs) |
 | USB stick ([live/](live/), [build-iso.sh](build-iso.sh)) | Marah OS started from the stick: try it, or install it by erasing a disk or with your own partitions | `marah-os-x86_64-<version>.iso` in each release |
 
 Each image also gets a dated tag (`minimal-20261024`) and, from an OS release, a version tag
@@ -179,7 +179,7 @@ Universal Blue has modules for a new kernel (usually within a day) it keeps the 
 No CUDA tools, settings app or 32-bit libraries; nouveau off, kernel modesetting on.
 
 Nobody picks it: the erase-disk installer installs it on an NVIDIA PC with internet (downloading
-only the driver layers), and otherwise the installed PC switches to it by itself
+the whole NVIDIA version once), and otherwise the installed PC switches to it by itself
 (`marah-os/update`).
 
 ## USB stick

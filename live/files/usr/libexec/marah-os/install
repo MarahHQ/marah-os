@@ -17,8 +17,9 @@
 #                                Exits 0 once the switch has started; greetd and Marah Launcher stop right
 #                                after. Otherwise it prints "error TEXT" and exits non-zero.
 # It copies the system stored on the stick (no internet needed). On a PC with an NVIDIA graphics
-# card and internet it installs the version with NVIDIA's driver, downloading only the driver;
-# without internet the installed system gets it the first time it's online (marah-os/update).
+# card and internet it installs the version with NVIDIA's driver, downloading the parts of it the
+# stick doesn't have; without internet the installed system gets it the first time it's online
+# (marah-os/update).
 # The protocol is in Marah Launcher's docs/contributors/os-contract.md: lines may gain words,
 # never change or lose them.
 #
