@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.14.1](https://github.com/MarahHQ/marah-os/compare/v0.14.0...v0.14.1) (2026-12-19)
+
+
+### Performance Improvements
+
+* split the NVIDIA image into one layer per package, so its daily update only downloads what changed ([#28](https://github.com/MarahHQ/marah-os/issues/28)) ([ec756e9](https://github.com/MarahHQ/marah-os/commit/ec756e968551079436a7b66b1bb8bceb7c8e03d6))
+* the same packages give the same layers, so a daily update only downloads what changed ([#27](https://github.com/MarahHQ/marah-os/issues/27)) ([ceffd91](https://github.com/MarahHQ/marah-os/commit/ceffd917fb4c5624ed7ba105c27d313f72e7fb56))
+
 ## [0.14.0](https://github.com/MarahHQ/marah-os/compare/v0.13.0...v0.14.0) (2026-12-19)
 
 
