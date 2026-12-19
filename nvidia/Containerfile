@@ -1,5 +1,6 @@
-# Marah OS for NVIDIA graphics cards: the minimal edition plus NVIDIA's own driver, as layers on
-# top of it, so a PC that has the minimal edition only downloads the driver. The 580 series
+# Marah OS for NVIDIA graphics cards: the minimal edition plus NVIDIA's own driver. The workflow
+# splits it into one layer per package (as the minimal edition), so a daily update only downloads
+# the packages that changed; a PC that moves from the minimal edition downloads all of it once. The 580 series
 # drives both today's cards and the GTX 900/1000 ones newer series dropped. The kernel modules
 # are Universal Blue's, built for this exact kernel and signed with their key (Secure Boot asks
 # to enroll it once). Built by the workflow after :minimal, from the repository root:
@@ -11,6 +12,9 @@ ARG KERNEL
 FROM ghcr.io/ublue-os/akmods-nvidia-lts:main-${FEDORA}-${KERNEL} AS nvidia
 FROM ${CORE}
 ARG KERNEL
+# The minimal edition's fixed time (see its Containerfile): the same driver then gives the same
+# files, and the workflow's rechunk the same layers, so PCs only download what changed.
+ARG SOURCE_DATE_EPOCH=1767225600
 
 RUN --mount=type=bind,from=nvidia,src=/rpms,dst=/tmp/rpms set -eux; \
     test "$(rpm -q --qf '%{VERSION}-%{RELEASE}.%{ARCH}' kernel-core)" = "$KERNEL"; \
@@ -33,8 +37,18 @@ RUN --mount=type=bind,from=nvidia,src=/rpms,dst=/tmp/rpms set -eux; \
     for f in /etc/yum.repos.d/*nvidia* /etc/yum.repos.d/*negativo*; do [ -f "$f" ] && sed -i 's/^enabled=.*/enabled=0/' "$f"; done; \
     # Load the driver early (no black screen at boot), with the PC's other graphics first.
     sed -i -e 's@omit_drivers@force_drivers@g' -e 's@ nvidia @ i915 amdgpu nvidia @g' /usr/lib/dracut/dracut.conf.d/99-nvidia.conf; \
+    # dracut copies os-release into the initramfs: without the build date there, the initramfs
+    # only changes with the kernel or the driver.
+    cp /usr/lib/os-release /tmp/os-release; \
+    sed -i 's/^\(PRETTY_NAME=".*\) ([0-9.]*)"$/\1"/' /usr/lib/os-release; \
     dracut --no-hostonly --reproducible --add ostree --kver "$KERNEL" -f "/usr/lib/modules/$KERNEL/initramfs.img"; \
-    dnf5 clean all; rm -rf /var/cache/* /var/log/*; find /tmp -mindepth 1 -maxdepth 1 ! -name rpms -exec rm -rf {} +; \
+    cp /tmp/os-release /usr/lib/os-release; \
+    # dnf's history in one file, no countme, and the library cache and os-release each in a
+    # layer of its own (see the minimal edition; the copy above dropped os-release's mark).
+    python3 -c 'import sqlite3, sys; db = sqlite3.connect(sys.argv[1]); db.execute("PRAGMA wal_checkpoint(TRUNCATE)"); db.execute("PRAGMA journal_mode=DELETE"); db.close()' \
+        /usr/lib/sysimage/libdnf5/transaction_history.sqlite; \
+    python3 -c 'import os; os.setxattr("/etc/ld.so.cache", "user.component", b"ld.so.cache"); os.setxattr("/usr/lib/os-release", "user.component", b"os-release")'; \
+    dnf5 clean all; rm -rf /var/cache/* /var/log/* /var/lib/dnf; find /tmp -mindepth 1 -maxdepth 1 ! -name rpms -exec rm -rf {} +; \
     bootc container lint
 
 # Nouveau must stay away from the card, and gamescope needs the driver's kernel modesetting.
