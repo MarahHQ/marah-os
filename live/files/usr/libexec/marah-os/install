@@ -155,14 +155,15 @@ if [ -n "$nvidia" ]; then
     [ -z "$secure" ] || mokutil --test-key "$key" 2>/dev/null | grep -qi "already enrolled" && enrolled=1
     online=
     case "$(curl -s -m 8 -o /dev/null -w '%{http_code}' https://ghcr.io/v2/)" in 200|401) online=1 ;; esac
-    # The download is kept in memory until it's installed: only with room to spare.
+    # The download (about 1.4 GB, larger unpacked) is kept in memory until it's installed: only
+    # with 8 GB free.
     free_kb=$(awk '/^MemAvailable:/ {print $2}' /proc/meminfo)
     if [ -n "$secure" ] && [ -z "$enrolled" ]; then
         # NVIDIA's driver is signed with Universal Blue's key. Queue it now (the blue screen at the
         # first restart, password universalblue); the installed system switches to the NVIDIA
         # version once it's enrolled.
         printf 'universalblue\nuniversalblue\n' | mokutil --import "$key" >/dev/null 2>&1 && mokutil --timeout -1 >/dev/null 2>&1 && mok=1
-    elif [ -n "$online" ] && [ "${free_kb:-0}" -gt $((6 * 1024 * 1024)) ]; then
+    elif [ -n "$online" ] && [ "${free_kb:-0}" -gt $((8 * 1024 * 1024)) ]; then
         progress 5 "Downloading NVIDIA's driver"
         # In the background, so a cancel can stop it.
         podman pull -q "$repo:minimal-nvidia" >/dev/null 2>&1 &
