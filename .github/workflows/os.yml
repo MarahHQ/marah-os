@@ -158,8 +158,8 @@ jobs:
             exit 1
           fi
 
-  # NVIDIA's driver on top of the minimal edition just pushed, for its exact kernel: only the
-  # driver's layers differ, so that's all an NVIDIA PC downloads.
+  # NVIDIA's driver on top of the minimal edition just pushed, for its exact kernel, then split
+  # into one layer per package like it: a daily update only downloads the packages that changed.
   minimal-nvidia:
     name: NVIDIA image
     needs: minimal
@@ -191,8 +191,17 @@ jobs:
             echo "SKIP=1" >> "$GITHUB_ENV"
             exit 0
           fi
+          img="ghcr.io/$owner/marah-os:minimal-nvidia$SUFFIX"
           sudo podman build --build-arg CORE="$core" --build-arg FEDORA="$fedora" --build-arg KERNEL="$kernel" -f nvidia/Containerfile \
-            -t "ghcr.io/$owner/marah-os:minimal-nvidia$SUFFIX" .
+            -t "$img-build" .
+          # One layer per package, as the minimal edition (build-image.sh): podman's own layers hold
+          # the build's file times, and the driver's was one 900 MB layer that every NVIDIA PC
+          # downloaded again each day.
+          sudo podman run --rm --privileged -v /var/lib/containers:/var/lib/containers "$BASE" \
+            /usr/libexec/bootc-base-imagectl rechunk "$img-build" "$img"
+          sudo podman rmi "$img-build"
+          # The job has no "Free disk space" step: what's left after the build and its rechunk.
+          df -h /
 
       - name: Check the image
         if: env.SKIP != '1'
